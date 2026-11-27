@@ -1,10 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
 import App from '@/App.vue';
 import { createAppRouter } from '@/core/router';
 import { authStorage } from '@/core/storage/auth-storage';
+import { exchangeService } from '@/features/exchange/services/exchange.service';
 
 describe('App', () => {
   beforeEach(() => {
@@ -30,6 +31,15 @@ describe('App', () => {
   });
 
   it('permite cerrar sesión desde el navbar de cualquier pantalla protegida', async () => {
+    vi.spyOn(exchangeService, 'getLatestRate').mockResolvedValue({
+      compra: 3.733,
+      venta: 3.739,
+      origen: 'SUNAT',
+      moneda: 'USD',
+      fecha: '2026-11-27',
+      actualizadoEn: '2026-11-27T14:00:00.000Z',
+    });
+
     authStorage.setSession({
       accessToken: 'jwt-access',
       refreshToken: 'jwt-refresh',
@@ -61,5 +71,6 @@ describe('App', () => {
 
     expect(router.currentRoute.value.name).toBe('login');
     expect(authStorage.getSession()).toBeNull();
+    wrapper.unmount();
   });
 });
