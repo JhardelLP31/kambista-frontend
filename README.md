@@ -69,7 +69,7 @@ Aplicación web SPA desarrollada con **Vue 3**, **TypeScript**, **Vite**, **Pini
 ### Historial de transacciones (`/history`)
 - **Filtro por rango de fechas:** Selectores `startDate` / `endDate` con atajos (`Hoy`, `Últimos 7 días`, `Este mes`) y validación local (`startDate <= endDate`).
 - **Corrección de zona horaria local (`UTC-5`):** Los límites `YYYY-MM-DD` se convierten a timestamps ISO correspondientes a `00:00:00.000` y `23:59:59.999` en la hora local del usuario, evitando que operaciones nocturnas caigan en el día UTC siguiente.
-- **Paginación y soporte por rol:** Envía `page` y `limit` (`10`, `20`, `50`) usando la respuesta `{ data, meta }`. Si el usuario autenticado tiene `rol === 'admin'`, habilita el campo opcional `userId` para consultar operaciones de otro usuario.
+- **Paginación y soporte por rol:** Envía `page` y `limit` (`10`, `20`, `50`) usando la respuesta `{ data, meta }`. Si el usuario autenticado tiene `rol === 'admin'`, consulta `GET /v1/users` y habilita un selector amigable de clientes (`Nombre — email`) para filtrar por `userId` sin digitar IDs manualmente.
 
 ---
 

@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
+import { ApiError } from '@/core/http/api-error';
 import { createAppRouter } from '@/core/router';
 import { authStorage, type UserRole } from '@/core/storage/auth-storage';
 import { historyService } from '@/features/history/services/history.service';
@@ -41,7 +42,8 @@ describe('HistoryView', () => {
     localStorage.clear();
   });
 
-  it('oculta el filtro userId para rol user y renderiza transacciones paginadas', async () => {
+  it('oculta el selector de usuarios y no llama a GET /v1/users para rol user', async () => {
+    const listUsersSpy = vi.spyOn(historyService, 'listUsers');
     vi.spyOn(historyService, 'getHistory').mockResolvedValue({
       data: [
         {
@@ -59,14 +61,24 @@ describe('HistoryView', () => {
 
     const { wrapper } = await mountHistoryView('user');
 
+    expect(listUsersSpy).not.toHaveBeenCalled();
     expect(wrapper.find('#history-user-id').exists()).toBe(false);
     expect(wrapper.text()).toContain('$ 100.00');
     expect(wrapper.text()).toContain('S/ 373.90');
     expect(wrapper.text()).toContain('Página 1 de 2');
   });
 
-  it('habilita el filtro userId para rol admin y permite avanzar de página', async () => {
-    const spy = vi
+  it('carga selector de clientes desde GET /v1/users para admin y permite consultar otro usuario', async () => {
+    const listUsersSpy = vi.spyOn(historyService, 'listUsers').mockResolvedValue([
+      {
+        id: '6746b1a2f1d2e3a4b5c6d7e8',
+        nombre: 'Juan Cliente',
+        email: 'juan@example.com',
+        rol: 'user',
+      },
+    ]);
+
+    const historySpy = vi
       .spyOn(historyService, 'getHistory')
       .mockResolvedValueOnce({
         data: [
@@ -94,31 +106,45 @@ describe('HistoryView', () => {
             fecha: '2026-11-26T14:00:00.000Z',
           },
         ],
-        meta: { total: 20, page: 2, limit: 10, totalPages: 2 },
+        meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
       });
 
     const { wrapper } = await mountHistoryView('admin');
 
-    const userIdInput = wrapper.find('#history-user-id');
-    expect(userIdInput.exists()).toBe(true);
+    expect(listUsersSpy).toHaveBeenCalledWith({ limit: 100 });
+    const userSelect = wrapper.find('#history-user-id');
+    expect(userSelect.exists()).toBe(true);
+    expect(userSelect.text()).toContain('Juan Cliente — juan@example.com (user)');
 
-    await wrapper.find('[data-testid="pagination-next"]').trigger('click');
+    await userSelect.setValue('6746b1a2f1d2e3a4b5c6d7e8');
+    await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(wrapper.text()).toContain('Página 2 de 2');
+    expect(historySpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        userId: '6746b1a2f1d2e3a4b5c6d7e8',
+      }),
+    );
+    expect(wrapper.text()).toContain('Consultando: Juan Cliente (juan@example.com)');
     expect(wrapper.text()).toContain('S/ 373.30');
   });
 
-  it('muestra estado vacío cuando no hay transacciones en el rango seleccionado', async () => {
+  it('muestra estado vacío y permite reintentar si falla la carga de usuarios admin', async () => {
+    vi.spyOn(historyService, 'listUsers').mockRejectedValue(
+      new ApiError({
+        message: 'Error cargando usuarios',
+        statusCode: 500,
+        code: 'HTTP_ERROR',
+      }),
+    );
     vi.spyOn(historyService, 'getHistory').mockResolvedValue({
       data: [],
       meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
     });
 
-    const { wrapper } = await mountHistoryView('user');
+    const { wrapper } = await mountHistoryView('admin');
 
     expect(wrapper.find('[data-testid="history-empty"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('No se encontraron operaciones en este rango');
+    expect(wrapper.text()).toContain('No se pudo cargar usuarios.');
   });
 });

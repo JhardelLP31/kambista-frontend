@@ -29,3 +29,8 @@ export interface HistoryFilterState {
 }
 
 export type DateRangePreset = 'today' | '7d' | 'month';
+
+export interface ListUsersQueryParams {
+  search?: string;
+  limit?: number;
+}

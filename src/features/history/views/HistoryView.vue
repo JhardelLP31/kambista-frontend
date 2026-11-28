@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
+import { computed } from 'vue';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import HistoryFiltersBar from '@/features/history/components/HistoryFiltersBar.vue';
 import HistoryTable from '@/features/history/components/HistoryTable.vue';
+import { useAdminUsers } from '@/features/history/composables/useAdminUsers';
 import { useTransactionHistory } from '@/features/history/composables/useTransactionHistory';
 import AppBadge from '@/shared/components/AppBadge.vue';
 import AppPagination from '@/shared/components/AppPagination.vue';
@@ -10,6 +12,13 @@ import AppShellLayout from '@/shared/layouts/AppShellLayout.vue';
 
 const authStore = useAuthStore();
 const { isAdmin } = storeToRefs(authStore);
+
+const {
+  users: adminUsers,
+  isLoadingUsers,
+  usersError,
+  fetchUsers: fetchAdminUsers,
+} = useAdminUsers({ isAdmin });
 
 const {
   filters,
@@ -25,6 +34,15 @@ const {
   changeLimit,
   applyPreset,
 } = useTransactionHistory({ isAdmin });
+
+const activeTargetUserLabel = computed(() => {
+  if (!activeTargetUserId.value) {
+    return null;
+  }
+
+  const matched = adminUsers.value.find((item) => item.id === activeTargetUserId.value);
+  return matched ? `${matched.nombre} (${matched.email})` : activeTargetUserId.value;
+});
 </script>
 
 <template>
@@ -40,14 +58,17 @@ const {
           </p>
         </div>
 
-        <AppBadge v-if="activeTargetUserId" variant="amber">
-          Consultando usuario: {{ activeTargetUserId }}
+        <AppBadge v-if="activeTargetUserLabel" variant="amber">
+          Consultando: {{ activeTargetUserLabel }}
         </AppBadge>
       </div>
 
       <HistoryFiltersBar
         :filters="filters"
         :is-admin="isAdmin"
+        :admin-users="adminUsers"
+        :is-loading-users="isLoadingUsers"
+        :users-error="usersError"
         :is-loading="isLoading"
         :validation-error="validationError"
         @update:start-date="filters.startDate = $event"
@@ -55,6 +76,7 @@ const {
         @update:user-id="filters.userId = $event"
         @update:limit="changeLimit($event)"
         @preset="applyPreset($event)"
+        @retry-users="fetchAdminUsers()"
         @submit="applyFilters"
       />
 

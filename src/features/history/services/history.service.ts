@@ -1,7 +1,9 @@
 import { httpClient } from '@/core/http/http-client';
+import type { AuthUser } from '@/core/storage/auth-storage';
 import type { TransactionItem } from '@/features/exchange/types/exchange.types';
 import type {
   HistoryQueryParams,
+  ListUsersQueryParams,
   PaginatedHistoryResponse,
 } from '@/features/history/types/history.types';
 
@@ -24,6 +26,11 @@ export const historyService = {
       };
     }
 
+    return data;
+  },
+
+  async listUsers(params: ListUsersQueryParams = {}): Promise<AuthUser[]> {
+    const { data } = await httpClient.get<AuthUser[]>('/v1/users', { params });
     return data;
   },
 };

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Calendar, Search, Shield } from '@lucide/vue';
+import type { AuthUser } from '@/core/storage/auth-storage';
 import type {
   DateRangePreset,
   HistoryFilterState,
@@ -9,6 +10,9 @@ import AppAlert from '@/shared/components/AppAlert.vue';
 defineProps<{
   filters: HistoryFilterState;
   isAdmin: boolean;
+  adminUsers: AuthUser[];
+  isLoadingUsers: boolean;
+  usersError: string | null;
   isLoading: boolean;
   validationError: string | null;
 }>();
@@ -19,6 +23,7 @@ const emit = defineEmits<{
   'update:userId': [value: string];
   'update:limit': [value: number];
   preset: [value: DateRangePreset];
+  retryUsers: [];
   submit: [];
 }>();
 
@@ -86,16 +91,29 @@ const PRESETS: { id: DateRangePreset; label: string }[] = [
           class="flex items-center gap-1.5 text-xs font-medium text-slate-600"
         >
           <Shield class="h-3.5 w-3.5 text-amber-600" />
-          <span>ID de usuario (Admin)</span>
+          <span>Cliente / Usuario (Admin)</span>
         </label>
-        <input
+        <select
           id="history-user-id"
           :value="filters.userId"
-          type="text"
-          placeholder="Opcional (ej. 6746b1...)"
-          class="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-          @input="emit('update:userId', ($event.target as HTMLInputElement).value)"
-        />
+          :disabled="isLoadingUsers && adminUsers.length === 0"
+          class="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-indigo focus:ring-2 focus:ring-indigo-100 focus:outline-none disabled:bg-slate-50"
+          @change="emit('update:userId', ($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">Mi propio historial</option>
+          <option v-if="isLoadingUsers && adminUsers.length === 0" disabled value="">
+            Cargando usuarios...
+          </option>
+          <option v-for="client in adminUsers" :key="client.id" :value="client.id">
+            {{ client.nombre }} — {{ client.email }} ({{ client.rol }})
+          </option>
+        </select>
+        <p v-if="usersError" class="mt-1 text-xs text-rose-600">
+          No se pudo cargar usuarios.
+          <button type="button" class="font-semibold underline" @click="emit('retryUsers')">
+            Reintentar
+          </button>
+        </p>
       </div>
 
       <div :class="isAdmin ? 'lg:col-span-1' : 'lg:col-span-3'">
